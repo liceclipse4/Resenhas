@@ -56,7 +56,8 @@
         <small>Em branco: gera um código novo a cada vez. Com código fixo, o link de quem assiste nunca muda.</small>
       </label>
       <label><input type="checkbox" id="previa"> Mostrar prévia da minha tela (usa mais RAM)</label>
-      <label><input type="checkbox" id="audio"> Compartilhar áudio</label>
+      <label><input type="checkbox" id="audio"> Compartilhar áudio do jogo</label>
+      <small>Para evitar o áudio do Discord, escolha a janela do jogo no seletor do navegador e selecione o áudio dessa janela, se essa opção aparecer. A captura isolada depende do navegador e do sistema.</small>
 
       <button id="compartilhar">Compartilhar minha tela</button>
 
@@ -214,7 +215,12 @@
       const q = qualidade();
       const s = await navigator.mediaDevices.getDisplayMedia({
         video: { width: { max: q.w }, height: { max: q.h }, frameRate: { ideal: q.fps, max: q.fps } },
-        audio: $("audio").checked
+        audio: $("audio").checked,
+        // Quando suportado, oferece áudio da janela escolhida e exclui o áudio geral do sistema.
+        systemAudio: "exclude",
+        windowAudio: "window",
+        selfBrowserSurface: "exclude",
+        monitorTypeSurfaces: "exclude"
       });
       s.getVideoTracks().forEach(t => { t.contentHint = q.hint; });
       return s;
@@ -321,7 +327,11 @@
         $("codigoTexto").textContent = codigo;
         $("info").style.display = "block";
         atualizarEspectadores();
-        status("Compartilhando! Envie o link (ou o código) para quem vai assistir.");
+        const temAudio = stream && stream.getAudioTracks().length > 0;
+        const avisoAudio = $("audio").checked && !temAudio
+          ? " O navegador não forneceu áudio da janela; confira a opção de áudio no seletor e tente compartilhar a janela do jogo."
+          : "";
+        status("Compartilhando! Envie o link (ou o código) para quem vai assistir." + avisoAudio);
       });
 
       meuPeer.on("connection", conn => {
