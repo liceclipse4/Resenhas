@@ -214,7 +214,8 @@
     async function pedirTela() {
       const q = qualidade();
       const s = await navigator.mediaDevices.getDisplayMedia({
-        video: { width: { max: q.w }, height: { max: q.h }, frameRate: { ideal: q.fps, max: q.fps } },
+        // Prefere abrir o seletor já na categoria de janelas.
+        video: { displaySurface: "window", width: { max: q.w }, height: { max: q.h }, frameRate: { ideal: q.fps, max: q.fps } },
         audio: $("audio").checked,
         // Quando suportado, oferece áudio da janela escolhida e exclui o áudio geral do sistema.
         systemAudio: "exclude",
