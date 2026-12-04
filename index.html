@@ -103,7 +103,6 @@
     const PREFIXO = "telasimples-";
     // Cada espectador faz seu computador codificar o vídeo mais uma vez,
     // então o gasto de CPU/RAM cresce com o número de pessoas.
-    const MAX_ESPECTADORES = 4;
 
     // OPCIONAL: servidor TURN próprio, para quem está em rede restrita (4G, empresa, escola).
     // Crie uma conta grátis em metered.ca e preencha os dois campos abaixo.
@@ -336,13 +335,6 @@
       });
 
       meuPeer.on("connection", conn => {
-        if (calls.length >= MAX_ESPECTADORES) {
-          conn.on("open", () => {
-            conn.send("cheio");
-            setTimeout(() => conn.close(), 500);
-          });
-          return;
-        }
         let call = null;
         let pedida = null;
         conn.on("data", d => {
@@ -504,7 +496,7 @@
 
       const meuPeer = new Peer({ config });
       peer = meuPeer;
-      let conectou = false, cheio = false, encerrado = false;
+      let conectou = false, encerrado = false;
 
       const recomecar = msg => {
         if (encerrado) return;
@@ -532,16 +524,7 @@
           status("Achou! Estabelecendo a conexão de vídeo...");
           pedirQualidade();
         });
-        conn.on("data", d => {
-          if (d === "cheio") {
-            cheio = true;
-            encerrado = true;
-            clearTimeout(tempoViewer);
-            status("Essa transmissão está cheia (limite de " + MAX_ESPECTADORES + " pessoas). Tente de novo mais tarde.");
-            parar(true);
-          }
-        });
-        conn.on("close", () => { if (!cheio) recomecar("A transmissão terminou."); });
+        conn.on("close", () => recomecar("A transmissão terminou."));
       });
 
       meuPeer.on("call", call => {
