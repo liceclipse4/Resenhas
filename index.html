@@ -303,6 +303,11 @@
         // TURN/TCP ajuda redes que bloqueiam o caminho UDP padrão do WebRTC.
         { urls: ["turn:eu-0.turn.peerjs.com:3478?transport=tcp", "turn:us-0.turn.peerjs.com:3478?transport=tcp"], username: "peerjs", credential: "peerjsp" }
       ];
+      // TURN público extra (porta 80/443, inclusive TCP/TLS) para redes que bloqueiam UDP
+      extra.push({
+        urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp", "turns:openrelay.metered.ca:443?transport=tcp"],
+        username: "openrelayproject", credential: "openrelayproject"
+      });
       if (METERED_APP && METERED_KEY) {
         try {
           const r = await fetch("https://" + METERED_APP + ".metered.live/api/v1/turn/credentials?apiKey=" + METERED_KEY);
@@ -755,39 +760,65 @@
       });
 
       meuPeer.on("call", call => {
-        call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
+        let watchdog = null;
+        const inicioMidia = Date.now();
+        const limpar = () => clearInterval(watchdog);
+        const confirmarQuadro = () => {
+          if (conectou) return;
+          conectou = true;
+          limpar();
+          clearTimeout(tempoViewer);
+          $("retryViewer").style.display = "none";
+          status("Assistindo.");
+        };
+        call.on("close", limpar);
+        call.on("error", err => { limpar(); recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."); });
         call.on("stream", s => {
+          if (video.srcObject !== s) video.srcObject = s; // reatribuir o mesmo stream reinicia o player
           video.classList.remove("previa");
-          video.srcObject = s;
           video.style.display = "block";
           $("playerShell").classList.remove("preview");
           $("playerShell").style.display = "block";
           $("playerState").textContent = "Ao vivo · assistindo";
           $("barraVer").style.display = "flex";
           status("Vídeo conectado; aguardando imagem...");
-          const confirmarQuadro = () => {
-            if (conectou) return;
-            conectou = true;
-            clearTimeout(tempoViewer);
-            $("retryViewer").style.display = "none";
-            status("Assistindo.");
-          };
-          video.onplaying = confirmarQuadro;
-          video.onloadeddata = confirmarQuadro;
+          video.onplaying = () => { if (video.videoWidth > 0) confirmarQuadro(); };
           if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(confirmarQuadro);
           video.play().catch(() => status("Toque no vídeo para iniciar a reprodução."));
         });
         call.answer(); // listeners prontos antes de responder à chamada
 
         // O peerConnection só existe DEPOIS do answer(); antes disso é null.
-        try {
-          const pc = call.peerConnection;
-          if (pc) {
-            pc.addEventListener("iceconnectionstatechange", () => {
-              if (pc.iceConnectionState === "failed") recomecar("A rede bloqueou a conexão de vídeo.");
+        const pc = call.peerConnection;
+        if (!pc) return;
+        pc.addEventListener("iceconnectionstatechange", () => {
+          if (pc.iceConnectionState === "failed") { limpar(); recomecar("A rede bloqueou a conexão de vídeo (ICE falhou)."); }
+        });
+
+        // Diagnóstico: mostra o estado da rede e quanto vídeo está chegando de verdade
+        watchdog = setInterval(async () => {
+          if (encerrado || conectou) { limpar(); return; }
+          const seg = (Date.now() - inicioMidia) / 1000;
+          let bytes = 0, frames = 0;
+          try {
+            const rel = await pc.getStats();
+            rel.forEach(r => {
+              if (r.type === "inbound-rtp" && r.kind === "video") { bytes = r.bytesReceived || 0; frames = r.framesDecoded || 0; }
             });
+          } catch (e) {}
+          const ice = pc.iceConnectionState;
+          if (frames > 0) {
+            status("Recebendo imagem...");
+            video.play().catch(() => {});
+            return;
           }
-        } catch (e) {}
+          status("Vídeo conectado; aguardando imagem... (rede: " + ice + ", recebido: " + Math.round(bytes / 1024) + " KB)");
+          if (seg > 15 && ice !== "connected" && ice !== "completed") {
+            limpar(); recomecar("Não foi possível abrir um caminho de rede até quem transmite (estado: " + ice + ").");
+          } else if (seg > 15 && bytes === 0) {
+            limpar(); recomecar("A rede conectou, mas nenhum dado de vídeo chegou.");
+          }
+        }, 1000);
       });
 
       meuPeer.on("error", err => {
