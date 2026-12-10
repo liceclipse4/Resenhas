@@ -229,7 +229,7 @@
     let peer = null, stream = null, calls = [], linkAtual = "";
     let janelaFlutuante = null, usandoCamera = false, telaBase = null, cameraStream = null, canvasCamera = null, rafCamera = 0;
     let modo = null; // "compartilhando" ou "assistindo"
-    let tempoViewer = null, tempoRetry = null, connViewer = null, codigoViewer = null;
+    let tempoViewer = null, tempoRetry = null, connViewer = null, codigoViewer = null, peerViewerId = null;
 
     // Celulares (Chrome Android, Safari iPhone) não conseguem capturar a tela pelo navegador
     function motivoSemCompartilhar() {
@@ -445,8 +445,9 @@
         if (!meuPeer.destroyed) meuPeer.reconnect();
       });
 
-      meuPeer.on("open", () => {
-        linkAtual = location.origin + location.pathname + "?c=" + codigo + "&ver=1";
+      meuPeer.on("open", id => {
+        const peerIdExato = id || meuPeer.id || (PREFIXO + codigo);
+        linkAtual = location.origin + location.pathname + "?c=" + codigo + "&peer=" + encodeURIComponent(peerIdExato) + "&ver=1";
         $("codigoTexto").textContent = codigo;
         $("info").style.display = "block";
         atualizarEspectadores();
@@ -695,9 +696,10 @@
       iniciarAssistir(codigo);
     };
 
-    function iniciarAssistir(codigo) {
+    function iniciarAssistir(codigo, peerId) {
       modo = "assistindo";
       codigoViewer = codigo;
+      peerViewerId = peerId || null;
       $("parar").textContent = "Sair";
       bloquearBotoes();
       atualizarTitulo();
@@ -738,13 +740,14 @@
 
       meuPeer.on("open", () => {
         status("Procurando quem está compartilhando...");
-        const conn = meuPeer.connect(PREFIXO + codigoViewer);
+        const conn = meuPeer.connect(peerViewerId || PREFIXO + codigoViewer);
         connViewer = conn;
         conn.on("open", () => {
           status("Achou! Estabelecendo a conexão de vídeo...");
           pedirQualidade();
         });
         conn.on("close", () => recomecar("A transmissão terminou."));
+        conn.on("error", err => recomecar("Falha ao localizar a sala (" + (err.type || "conexão") + ")."));
       });
 
       meuPeer.on("call", call => {
@@ -819,6 +822,7 @@
       clearTimeout(tempoRetry);
       connViewer = null;
       codigoViewer = null;
+      peerViewerId = null;
       if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
       if (telaBase) telaBase.getTracks().forEach(t => { t.onended = null; t.stop(); });
       if (stream && stream !== telaBase) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
@@ -864,11 +868,12 @@
 
     // Link com ?c=CODIGO: entra direto. Com &ver=1, mostra só o vídeo (modo compacto)
     const params = new URLSearchParams(location.search);
-    const codigoDaURL = limparCodigo(params.get("c"));
+    const peerIdDaURL = String(params.get("peer") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100);
+    const codigoDaURL = limparCodigo(params.get("c") || (peerIdDaURL.startsWith(PREFIXO) ? peerIdDaURL.slice(PREFIXO.length) : ""));
     if (codigoDaURL) {
       $("codigo").value = codigoDaURL;
       if (params.get("ver") === "1") document.body.classList.add("compacto");
-      iniciarAssistir(codigoDaURL);
+      iniciarAssistir(codigoDaURL, peerIdDaURL);
     }
   </script>
 </body>
