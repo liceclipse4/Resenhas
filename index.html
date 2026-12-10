@@ -139,13 +139,11 @@
       <h3>Quero compartilhar</h3>
       <p id="avisoCelular" style="display:none;background:#3a2a00;color:#ffcc66;border-radius:8px;padding:10px;font-size:14px;margin-top:0"></p>
 
-      <label>Qualidade:
-        <select id="qualidade">
-          <option value="auto">Automático (720p, se adapta)</option>
-          <option value="leve">Leve (540p, 30 fps)</option>
-          <option value="texto">Slides e texto (720p, 10 fps)</option>
-          <option value="alta">Alta (1080p, 30 fps)</option>
-        </select>
+      <label>Resolução:
+        <select id="resolucao"><option>140</option><option>240</option><option>360</option><option>480</option><option>540</option><option>720</option><option>1080</option></select>
+      </label>
+      <label>FPS:
+        <select id="fps"><option>10</option><option>15</option><option>24</option><option>30</option><option>60</option><option>90</option><option>120</option></select>
       </label>
       <label>Código da sala (opcional):
         <input type="text" id="salaFixa" maxlength="12" placeholder="ex: MESA01">
@@ -229,7 +227,7 @@
     };
 
     let peer = null, stream = null, calls = [], linkAtual = "";
-    let janelaFlutuante = null, usandoCamera = false;
+    let janelaFlutuante = null, usandoCamera = false, telaBase = null, cameraStream = null, canvasCamera = null, rafCamera = 0;
     let modo = null; // "compartilhando" ou "assistindo"
     let tempoViewer = null, tempoRetry = null, connViewer = null, codigoViewer = null;
 
@@ -245,7 +243,10 @@
     }
 
     function status(msg) { $("status").textContent = msg; }
-    function qualidade() { return QUALIDADES[$("qualidade").value]; }
+    function qualidade() {
+      const h = Number($("resolucao").value), fps = Number($("fps").value), w = Math.round(h * 16 / 9);
+      return { w, h, fps, bitrate: Math.min(8000000, Math.max(250000, Math.round(w * h * fps * 0.085))), hint: "motion" };
+    }
 
     function qualidadeEfetiva(call) {
       const q = qualidade();
@@ -384,10 +385,13 @@
     }
     $("previa").onchange = () => { salvarPref("previa", $("previa").checked ? "1" : "0"); atualizarPrevia(); };
     $("audio").onchange = () => salvarPref("audio", $("audio").checked ? "1" : "0");
-    $("qualidade").onchange = () => {
-      salvarPref("qualidade", $("qualidade").value);
+    function salvarQualidade() {
+      salvarPref("resolucao", $("resolucao").value);
+      salvarPref("fps", $("fps").value);
       calls.forEach(limitarBitrate);
-    };
+    }
+    $("resolucao").onchange = salvarQualidade;
+    $("fps").onchange = salvarQualidade;
     $("salaFixa").oninput = () => { $("salaFixa").value = limparCodigo($("salaFixa").value); };
     $("codigo").oninput = () => { $("codigo").value = limparCodigo($("codigo").value); };
 
@@ -413,6 +417,7 @@
         status("Não foi possível compartilhar: " + e.message);
         return;
       }
+      telaBase = stream;
       salvarPref("sala", fixo);
       modo = "compartilhando";
       $("parar").textContent = "Parar";
@@ -519,7 +524,7 @@
     }
 
     // Troca a fonte enviada sem encerrar a sala. O navegador sempre abre seu seletor.
-    async function substituirCaptura(nova, camera) {
+    async function enviarCaptura(nova) {
       const novoVideo = nova.getVideoTracks()[0];
       const novoAudio = nova.getAudioTracks()[0] || null;
       calls.forEach(call => {
@@ -529,21 +534,47 @@
         });
         limitarBitrate(call);
       });
-      if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
       stream = nova;
-      usandoCamera = camera;
-      novoVideo.onended = () => parar();
-      $("camera").textContent = camera ? "Trocar para tela" : "Usar câmera";
-      if (janelaFlutuante && !janelaFlutuante.closed) {
-        janelaFlutuante.document.getElementById("pipCamera").textContent = camera ? "Trocar para tela" : "Usar câmera";
-      }
+      $("camera").textContent = usandoCamera ? "Desligar câmera" : "Ligar câmera";
+      if (janelaFlutuante && !janelaFlutuante.closed) janelaFlutuante.document.getElementById("pipCamera").textContent = $("camera").textContent;
       atualizarPrevia();
+    }
+
+    async function comporTelaECamera() {
+      if (!cameraStream) { usandoCamera = false; return enviarCaptura(telaBase); }
+      const telaTrack = telaBase.getVideoTracks()[0], cameraTrack = cameraStream.getVideoTracks()[0];
+      const tamanho = telaTrack.getSettings();
+      const canvas = document.createElement("canvas");
+      canvas.width = tamanho.width || 1280; canvas.height = tamanho.height || 720;
+      const ctx = canvas.getContext("2d");
+      const telaVideo = document.createElement("video"), cameraVideo = document.createElement("video");
+      telaVideo.muted = cameraVideo.muted = true; telaVideo.playsInline = cameraVideo.playsInline = true;
+      telaVideo.srcObject = telaBase; cameraVideo.srcObject = cameraStream;
+      await Promise.all([telaVideo.play(), cameraVideo.play()]);
+      if (rafCamera) cancelAnimationFrame(rafCamera);
+      const desenhar = () => {
+        ctx.drawImage(telaVideo, 0, 0, canvas.width, canvas.height);
+        const w = Math.round(canvas.width * .23), h = Math.round(w * 3 / 4), x = canvas.width - w - 24, y = canvas.height - h - 24;
+        ctx.save(); ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 20; ctx.fillStyle = "#111";
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(12, w * .06)); ctx.fill(); ctx.clip();
+        ctx.drawImage(cameraVideo, x, y, w, h); ctx.restore();
+        rafCamera = requestAnimationFrame(desenhar);
+      };
+      desenhar();
+      const saida = canvas.captureStream(qualidade().fps);
+      telaBase.getAudioTracks().forEach(t => saida.addTrack(t));
+      canvasCamera = saida; usandoCamera = true;
+      await enviarCaptura(saida);
     }
 
     async function trocarTela() {
       if (motivoSemCompartilhar()) return;
       try {
-        await substituirCaptura(await pedirTela(), false);
+        const nova = await pedirTela();
+        nova.getVideoTracks()[0].onended = () => parar();
+        const antiga = telaBase; telaBase = nova;
+        if (cameraStream) await comporTelaECamera(); else await enviarCaptura(nova);
+        if (antiga) antiga.getTracks().forEach(t => { t.onended = null; t.stop(); });
         status("Tela trocada! Os espectadores já estão vendo a nova.");
       } catch (e) {
         status("Troca cancelada. Continua mostrando a captura anterior.");
@@ -553,7 +584,15 @@
 
     async function alternarCamera() {
       if (modo !== "compartilhando") return;
-      if (usandoCamera) { await trocarTela(); return; }
+      if (usandoCamera) {
+        cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null;
+        if (rafCamera) cancelAnimationFrame(rafCamera); rafCamera = 0;
+        if (canvasCamera) canvasCamera.getVideoTracks().forEach(t => t.stop()); canvasCamera = null;
+        await enviarCaptura(telaBase); usandoCamera = false;
+        $("camera").textContent = "Ligar câmera";
+        if (janelaFlutuante && !janelaFlutuante.closed) janelaFlutuante.document.getElementById("pipCamera").textContent = "Ligar câmera";
+        status("Câmera desligada. A tela continua sendo compartilhada."); return;
+      }
       try {
         const q = qualidade();
         const camera = await navigator.mediaDevices.getUserMedia({
@@ -561,8 +600,9 @@
           audio: false
         });
         camera.getVideoTracks()[0].contentHint = q.hint;
-        await substituirCaptura(camera, true);
-        status("Câmera ligada. Use ‘Trocar para tela’ para voltar à captura de tela.");
+        cameraStream = camera;
+        await comporTelaECamera();
+        status("Câmera ligada sobre a tela compartilhada.");
       } catch (e) {
         status("Não foi possível abrir a câmera: " + e.message);
       }
@@ -591,14 +631,13 @@
         const estilo = janelaFlutuante.document.createElement("style");
         estilo.textContent = "*{box-sizing:border-box}body{font:15px system-ui;background:radial-gradient(ellipse at 50% 0,#273454,#101522 65%);color:#f3f6ff;margin:0;padding:18px}h3{margin:0 0 14px;font-size:18px}button,select{font:inherit;padding:10px;margin:5px 0;border:1px solid #34415c;border-radius:9px}button{background:linear-gradient(135deg,#819cff,#657fe8);color:white;width:100%;cursor:pointer;font-weight:650}.cinza{background:#28334a}.vermelho{background:#c5485c}label{display:block;margin:10px 0;color:#b9c5dc;font-size:13px}select{display:block;width:100%;margin-top:7px;background:#0b1020;color:white}#pipStatus{font-size:12px;color:#9dabc5;line-height:1.5;min-height:34px;margin-top:8px}";
         janelaFlutuante.document.head.appendChild(estilo);
-        janelaFlutuante.document.body.innerHTML = "<h3>Controles da transmissão</h3><label>Qualidade<select id='pipQualidade'><option value='auto'>Automática (720p)</option><option value='leve'>Leve (540p)</option><option value='texto'>Slides e texto (720p, 10 fps)</option><option value='alta'>Alta (1080p)</option></select></label><button id='pipTela'>Trocar tela</button><button id='pipCamera' class='cinza'>Usar câmera</button><button id='pipParar' class='vermelho'>Parar transmissão</button><div id='pipStatus'>A aba transmissora precisa permanecer aberta.</div>";
+        janelaFlutuante.document.body.innerHTML = "<h3>Controles da transmissão</h3><label>Resolução<select id='pipResolucao'>" + [140,240,360,480,540,720,1080].map(v=>`<option>${v}</option>`).join("") + "</select></label><label>FPS<select id='pipFps'>" + [10,15,24,30,60,90,120].map(v=>`<option>${v}</option>`).join("") + "</select></label><button id='pipTela'>Trocar tela</button><button id='pipCamera' class='cinza'>Usar câmera</button><button id='pipParar' class='vermelho'>Parar transmissão</button><div id='pipStatus'>A aba transmissora precisa permanecer aberta.</div>";
         const d = janelaFlutuante.document;
-        d.getElementById("pipQualidade").value = $("qualidade").value;
+        d.getElementById("pipResolucao").value = $("resolucao").value;
+        d.getElementById("pipFps").value = $("fps").value;
         d.getElementById("pipCamera").textContent = usandoCamera ? "Trocar para tela" : "Usar câmera";
-        d.getElementById("pipQualidade").onchange = e => {
-          $("qualidade").value = e.target.value;
-          $("qualidade").dispatchEvent(new Event("change"));
-        };
+        d.getElementById("pipResolucao").onchange = e => { $("resolucao").value = e.target.value; salvarQualidade(); };
+        d.getElementById("pipFps").onchange = e => { $("fps").value = e.target.value; salvarQualidade(); };
         d.getElementById("pipTela").onclick = trocarTela;
         d.getElementById("pipCamera").onclick = alternarCamera;
         d.getElementById("pipParar").onclick = () => parar();
@@ -754,7 +793,10 @@
       clearTimeout(tempoRetry);
       connViewer = null;
       codigoViewer = null;
-      if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+      if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+      if (telaBase) telaBase.getTracks().forEach(t => { t.onended = null; t.stop(); });
+      if (stream && stream !== telaBase) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
+      if (rafCamera) cancelAnimationFrame(rafCamera); rafCamera = 0; cameraStream = null; telaBase = null; canvasCamera = null;
       if (peer) { try { peer.destroy(); } catch (e) {} }
       stream = null; peer = null; calls = []; modo = null; usandoCamera = false;
       if (janelaFlutuante && !janelaFlutuante.closed) janelaFlutuante.close();
@@ -779,8 +821,8 @@
     const ehCelular = (navigator.userAgentData && navigator.userAgentData.mobile) ||
                       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-    let qSalva = lerPref("qualidade", "auto");
-    $("qualidade").value = QUALIDADES[qSalva] ? qSalva : "auto";
+    $("resolucao").value = lerPref("resolucao", "720");
+    $("fps").value = lerPref("fps", "30");
     $("audio").checked = lerPref("audio", "0") === "1";
     $("previa").checked = lerPref("previa", "0") === "1";
     $("salaFixa").value = limparCodigo(lerPref("sala", ""));
