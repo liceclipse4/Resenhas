@@ -468,7 +468,7 @@
           }
         });
         conn.on("open", () => {
-          call = meuPeer.call(conn.peer, stream, { sdpTransform: preferirH264 });  // sempre manda a tela atual
+          call = meuPeer.call(conn.peer, stream);  // deixa os navegadores negociar o codec compatível
           call.qualidadePedida = pedida;
           calls.push(call);
           setTimeout(() => limitarBitrate(call), 1000);
@@ -756,7 +756,6 @@
           const estado = call.peerConnection.iceConnectionState;
           if (estado === "failed") recomecar("A rede bloqueou a conexão de vídeo.");
         });
-        call.answer(); // aceita a chamada sem enviar nada
         call.on("stream", s => {
           video.classList.remove("previa");
           video.srcObject = s;
@@ -778,6 +777,7 @@
           if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(confirmarQuadro);
           video.play().catch(() => status("Toque no vídeo para iniciar a reprodução."));
         });
+        call.answer(); // listeners prontos antes de responder à chamada
       });
 
       meuPeer.on("error", err => {
