@@ -728,7 +728,7 @@
       };
 
       tempoViewer = setTimeout(() => {
-        if (!conectou) recomecar("Ainda não conectou (pode ser a rede).");
+        if (!conectou) recomecar(video.srcObject ? "A conexão abriu, mas o vídeo não começou a enviar quadros." : "Ainda não conectou (pode ser a rede).");
       }, 25000);
 
       meuPeer.on("open", () => {
@@ -745,8 +745,6 @@
       meuPeer.on("call", call => {
         call.answer(); // aceita a chamada sem enviar nada
         call.on("stream", s => {
-          conectou = true;
-          clearTimeout(tempoViewer);
           video.classList.remove("previa");
           video.srcObject = s;
           video.style.display = "block";
@@ -754,8 +752,18 @@
           $("playerShell").style.display = "block";
           $("playerState").textContent = "Ao vivo · assistindo";
           $("barraVer").style.display = "flex";
-          $("retryViewer").style.display = "none";
-          status("Assistindo.");
+          status("Vídeo conectado; aguardando imagem...");
+          const confirmarQuadro = () => {
+            if (conectou) return;
+            conectou = true;
+            clearTimeout(tempoViewer);
+            $("retryViewer").style.display = "none";
+            status("Assistindo.");
+          };
+          video.onplaying = confirmarQuadro;
+          video.onloadeddata = confirmarQuadro;
+          if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(confirmarQuadro);
+          video.play().catch(() => status("Toque no vídeo para iniciar a reprodução."));
           call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
           call.peerConnection.addEventListener("iceconnectionstatechange", () => {
             if (call.peerConnection.iceConnectionState === "failed") recomecar("A rede não conseguiu estabelecer o vídeo.");
