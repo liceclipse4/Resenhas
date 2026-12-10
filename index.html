@@ -297,7 +297,12 @@
           { urls: "turn:us-0.turn.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
         ];
       }
-      let extra = [{ urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.relay.metered.ca:80" }];
+      let extra = [
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun.relay.metered.ca:80" },
+        // TURN/TCP ajuda redes que bloqueiam o caminho UDP padrão do WebRTC.
+        { urls: ["turn:eu-0.turn.peerjs.com:3478?transport=tcp", "turn:us-0.turn.peerjs.com:3478?transport=tcp"], username: "peerjs", credential: "peerjsp" }
+      ];
       if (METERED_APP && METERED_KEY) {
         try {
           const r = await fetch("https://" + METERED_APP + ".metered.live/api/v1/turn/credentials?apiKey=" + METERED_KEY);
@@ -743,6 +748,11 @@
       });
 
       meuPeer.on("call", call => {
+        call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
+        call.peerConnection.addEventListener("iceconnectionstatechange", () => {
+          const estado = call.peerConnection.iceConnectionState;
+          if (estado === "failed") recomecar("A rede bloqueou a conexão de vídeo.");
+        });
         call.answer(); // aceita a chamada sem enviar nada
         call.on("stream", s => {
           video.classList.remove("previa");
@@ -764,10 +774,6 @@
           video.onloadeddata = confirmarQuadro;
           if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(confirmarQuadro);
           video.play().catch(() => status("Toque no vídeo para iniciar a reprodução."));
-          call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
-          call.peerConnection.addEventListener("iceconnectionstatechange", () => {
-            if (call.peerConnection.iceConnectionState === "failed") recomecar("A rede não conseguiu estabelecer o vídeo.");
-          });
         });
       });
 
