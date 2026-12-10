@@ -176,6 +176,7 @@
   </div>
 
   <p id="status"></p>
+  <button id="retryViewer" class="azul" style="display:none">Tentar novamente</button>
 
   <div id="barraVer">
     <button id="som" class="cinza pequeno">🔊 Ativar som</button>
@@ -701,6 +702,7 @@
     // Se a conexão cair ou a transmissão ainda não tiver começado, tenta de novo sozinho
     async function conectarViewer() {
       if (modo !== "assistindo") return;
+      $("retryViewer").style.display = "none";
       status("Conectando ao servidor...");
       const config = await obterConfig();
       if (modo !== "assistindo") return;
@@ -720,7 +722,8 @@
         video.style.display = "none";
         $("playerShell").style.display = "none";
         $("barraVer").style.display = "none";
-        status(msg + " Tentando de novo em alguns segundos...");
+        status(msg + " Verifique se quem transmite ainda está conectado e tente novamente.");
+        $("retryViewer").style.display = "inline-block";
         tempoRetry = setTimeout(conectarViewer, 5000);
       };
 
@@ -751,7 +754,12 @@
           $("playerShell").style.display = "block";
           $("playerState").textContent = "Ao vivo · assistindo";
           $("barraVer").style.display = "flex";
+          $("retryViewer").style.display = "none";
           status("Assistindo.");
+          call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
+          call.peerConnection.addEventListener("iceconnectionstatechange", () => {
+            if (call.peerConnection.iceConnectionState === "failed") recomecar("A rede não conseguiu estabelecer o vídeo.");
+          });
         });
       });
 
@@ -760,6 +768,13 @@
         else recomecar("Erro de conexão (" + err.type + ").");
       });
     }
+
+    $("retryViewer").onclick = () => {
+      clearTimeout(tempoRetry);
+      if (peer) { try { peer.destroy(); } catch (e) {} }
+      peer = null;
+      if (modo === "assistindo") conectarViewer();
+    };
 
     function pedirQualidade() {
       try {
