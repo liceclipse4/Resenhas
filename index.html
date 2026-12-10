@@ -756,10 +756,6 @@
 
       meuPeer.on("call", call => {
         call.on("error", err => recomecar("Falha no vídeo (" + (err.type || "conexão") + ")."));
-        call.peerConnection.addEventListener("iceconnectionstatechange", () => {
-          const estado = call.peerConnection.iceConnectionState;
-          if (estado === "failed") recomecar("A rede bloqueou a conexão de vídeo.");
-        });
         call.on("stream", s => {
           video.classList.remove("previa");
           video.srcObject = s;
@@ -782,6 +778,16 @@
           video.play().catch(() => status("Toque no vídeo para iniciar a reprodução."));
         });
         call.answer(); // listeners prontos antes de responder à chamada
+
+        // O peerConnection só existe DEPOIS do answer(); antes disso é null.
+        try {
+          const pc = call.peerConnection;
+          if (pc) {
+            pc.addEventListener("iceconnectionstatechange", () => {
+              if (pc.iceConnectionState === "failed") recomecar("A rede bloqueou a conexão de vídeo.");
+            });
+          }
+        } catch (e) {}
       });
 
       meuPeer.on("error", err => {
