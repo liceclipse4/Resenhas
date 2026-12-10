@@ -180,12 +180,11 @@
   <div id="barraVer">
     <button id="som" class="cinza pequeno">🔊 Ativar som</button>
     <button id="telaCheia" class="cinza pequeno">⛶ Tela cheia</button>
-    <label style="margin:0">Qualidade:
-      <select id="qualidadeVer">
-        <option value="auto">Automática</option>
-        <option value="leve">Leve (540p)</option>
-        <option value="muitoleve">Muito leve (360p)</option>
-      </select>
+    <label style="margin:0">Resolução:
+      <select id="resolucaoVer"><option>140</option><option>240</option><option>360</option><option>480</option><option>540</option><option>720</option><option>1080</option></select>
+    </label>
+    <label style="margin:0">FPS:
+      <select id="fpsVer"><option>10</option><option>15</option><option>24</option><option>30</option><option>60</option><option>90</option><option>120</option></select>
     </label>
   </div>
 
@@ -250,7 +249,7 @@
 
     function qualidadeEfetiva(call) {
       const q = qualidade();
-      const r = PEDIDOS[call.qualidadePedida];
+      const r = call.qualidadePedida;
       if (!r) return q;
       return {
         w: Math.min(q.w, r.w), h: Math.min(q.h, r.h),
@@ -765,14 +764,12 @@
     function pedirQualidade() {
       try {
         if (connViewer && connViewer.open) {
-          connViewer.send({ tipo: "qualidade", valor: $("qualidadeVer").value });
+          const h = Number($("resolucaoVer").value);
+          connViewer.send({ tipo: "qualidade", valor: { h, w: Math.round(h * 16 / 9), fps: Number($("fpsVer").value) } });
         }
       } catch (e) {}
     }
-    $("qualidadeVer").onchange = () => {
-      salvarPref("qualidadeVer", $("qualidadeVer").value);
-      pedirQualidade();
-    };
+    ["resolucaoVer", "fpsVer"].forEach(id => $(id).onchange = () => { salvarPref(id, $(id).value); pedirQualidade(); });
 
     // Som e tela cheia
     $("som").onclick = () => {
@@ -826,8 +823,8 @@
     $("audio").checked = lerPref("audio", "0") === "1";
     $("previa").checked = lerPref("previa", "0") === "1";
     $("salaFixa").value = limparCodigo(lerPref("sala", ""));
-    let qVerSalva = lerPref("qualidadeVer", ehCelular ? "leve" : "auto");
-    $("qualidadeVer").value = (qVerSalva === "auto" || PEDIDOS[qVerSalva]) ? qVerSalva : "auto";
+    $("resolucaoVer").value = lerPref("resolucaoVer", ehCelular ? "540" : "720");
+    $("fpsVer").value = lerPref("fpsVer", "30");
 
     const _motivo = motivoSemCompartilhar();
     if (_motivo) {
