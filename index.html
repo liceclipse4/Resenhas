@@ -252,10 +252,13 @@
       const q = qualidade();
       const r = call.qualidadePedida;
       if (!r) return q;
-      return {
-        w: Math.min(q.w, r.w), h: Math.min(q.h, r.h),
-        fps: Math.min(q.fps, r.fps), bitrate: Math.min(q.bitrate, r.bitrate), hint: q.hint
-      };
+      // O espectador envia só w/h/fps; sem este cálculo o bitrate virava NaN (=0) e nenhum vídeo era enviado
+      const w = Number(r.w) > 0 ? Math.min(q.w, Number(r.w)) : q.w;
+      const h = Number(r.h) > 0 ? Math.min(q.h, Number(r.h)) : q.h;
+      const fps = Number(r.fps) > 0 ? Math.min(q.fps, Number(r.fps)) : q.fps;
+      const brPedido = Number(r.bitrate) > 0 ? Number(r.bitrate) : Math.round(w * h * fps * 0.085);
+      const bitrate = Math.min(q.bitrate, Math.max(250000, brPedido));
+      return { w, h, fps, bitrate, hint: q.hint };
     }
 
     // ---------- PREFERÊNCIAS SALVAS NO NAVEGADOR ----------
@@ -368,10 +371,10 @@
         if (!sender.track || sender.track.kind !== "video") return;
         const p = sender.getParameters();
         if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-        p.encodings[0].maxBitrate = q.bitrate;
-        p.encodings[0].maxFramerate = q.fps;
+        if (Number.isFinite(q.bitrate) && q.bitrate > 0) p.encodings[0].maxBitrate = Math.round(q.bitrate);
+        if (Number.isFinite(q.fps) && q.fps > 0) p.encodings[0].maxFramerate = q.fps;
         const largura = sender.track.getSettings().width;
-        if (largura) p.encodings[0].scaleResolutionDownBy = Math.max(1, largura / q.w);
+        if (largura && q.w > 0) p.encodings[0].scaleResolutionDownBy = Math.max(1, largura / q.w);
         sender.setParameters(p).catch(() => {});
       });
     }
