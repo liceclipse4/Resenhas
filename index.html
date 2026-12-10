@@ -467,7 +467,8 @@
             if (call) { call.qualidadePedida = pedida; limitarBitrate(call); }
           }
         });
-        conn.on("open", () => {
+        const enviarVideo = () => {
+          if (call || !conn.open || !stream) return;
           call = meuPeer.call(conn.peer, stream);  // deixa os navegadores negociar o codec compatível
           call.qualidadePedida = pedida;
           calls.push(call);
@@ -496,7 +497,10 @@
             const st = minhaCall.peerConnection.iceConnectionState;
             if (st !== "connected" && st !== "completed") derrubar();
           }, 25000);
-        });
+        };
+        conn.on("open", enviarVideo);
+        // Em algumas versões do navegador o canal já pode estar aberto ao receber o evento.
+        if (conn.open) enviarVideo();
         conn.on("close", () => {
           if (call) {
             calls = calls.filter(c => c !== call);
