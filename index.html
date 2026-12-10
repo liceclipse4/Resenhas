@@ -5,38 +5,134 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compartilhar tela</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #111; color: #eee; text-align: center; margin: 0; padding: 24px; }
-    h1 { margin-top: 0; }
-    .cards { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
-    .card { background: #1c1c1c; border-radius: 12px; padding: 20px; width: 300px; }
-    button { font-size: 16px; padding: 10px 20px; border: 0; border-radius: 8px; cursor: pointer; background: #4caf50; color: #fff; }
-    button.vermelho { background: #e53935; }
-    button.cinza { background: #555; }
-    button.azul { background: #1e88e5; }
-    button.pequeno { font-size: 14px; padding: 6px 12px; }
-    button:disabled { opacity: .4; cursor: not-allowed; }
-    input[type=text] { font-size: 18px; padding: 8px; width: 150px; text-align: center; text-transform: uppercase; border-radius: 8px; border: 1px solid #444; background: #000; color: #fff; }
-    select { font-size: 15px; padding: 6px; border-radius: 8px; background: #000; color: #fff; border: 1px solid #444; }
-    label { display: block; margin: 10px 0; font-size: 14px; color: #ccc; }
-    small { display: block; color: #888; font-size: 12px; margin-top: 4px; }
-    #status { margin: 16px 0; color: #aaa; min-height: 24px; }
-    #info { display: none; margin-top: 12px; }
-    #codigoTexto { font-size: 32px; letter-spacing: 4px; font-weight: bold; color: #4caf50; }
-    #info button { margin: 4px 0; }
-    #stats { font-size: 13px; color: #aaa; margin-top: 6px; }
-    #barraVer { display: none; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-    video { display: none; width: 100%; max-width: 960px; margin-top: 12px; background: #000; border-radius: 8px; }
-    video.previa { max-width: 320px; }
-    #parar { display: none; margin-top: 12px; }
+    :root {
+      color-scheme: dark;
+      --fundo: #0b1020;
+      --painel: rgba(20, 28, 48, .88);
+      --borda: rgba(166, 188, 224, .13);
+      --texto: #f4f7ff;
+      --suave: #aab6cd;
+      --verde: #54e0b1;
+      --azul: #819cff;
+      --sombra: 0 24px 70px rgba(0, 0, 0, .34);
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 56px 24px 40px;
+      color: var(--texto);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-align: center;
+      background: radial-gradient(ellipse at 50% -18%, rgba(83, 113, 217, .28), transparent 48%),
+                  radial-gradient(circle at 8% 45%, rgba(42, 190, 161, .08), transparent 28%), var(--fundo);
+    }
+    h1 { margin: 14px 0 10px; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.08; letter-spacing: -.055em; }
+    .subtitulo { max-width: 540px; margin: 0 auto 34px; color: var(--suave); font-size: 1rem; line-height: 1.65; }
+    .cards { display: flex; gap: 20px; justify-content: center; align-items: stretch; flex-wrap: wrap; max-width: 820px; margin: 0 auto; }
+    .card {
+      width: min(100%, 390px);
+      padding: 28px;
+      border: 1px solid var(--borda);
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(27, 37, 62, .96), var(--painel));
+      box-shadow: var(--sombra);
+      text-align: left;
+      backdrop-filter: blur(16px);
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.2rem; letter-spacing: -.02em; }
+    .card p { color: var(--suave); line-height: 1.55; }
+    button {
+      min-height: 44px;
+      padding: 11px 17px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      color: #071510;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(135deg, #65efbd, #39cfa2);
+      box-shadow: 0 8px 22px rgba(57, 207, 162, .16);
+      transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 11px 26px rgba(57, 207, 162, .23); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(129, 156, 255, .72); outline-offset: 3px; }
+    button.vermelho { color: white; background: linear-gradient(135deg, #f57683, #d94d63); box-shadow: none; }
+    button.cinza { color: #eaf0ff; border-color: var(--borda); background: rgba(125, 145, 183, .13); box-shadow: none; }
+    button.azul { color: white; background: linear-gradient(135deg, #8ea5ff, #657fe8); box-shadow: none; }
+    button.pequeno { min-height: 38px; padding: 7px 12px; font-size: 14px; }
+    button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+    #compartilhar, #assistir { width: 100%; margin-top: 10px; }
+    input[type=text], select {
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid rgba(166, 188, 224, .2);
+      border-radius: 10px;
+      color: var(--texto);
+      font: inherit;
+      background: rgba(5, 9, 19, .54);
+    }
+    input[type=text] { width: 100%; text-align: center; text-transform: uppercase; letter-spacing: .08em; }
+    select { width: 100%; cursor: pointer; }
+    label { display: block; margin: 16px 0; color: #d4ddef; font-size: 14px; line-height: 1.5; }
+    label > select { display: block; margin-top: 7px; }
+    label:has(input[type=checkbox]) { display: flex; gap: 10px; align-items: flex-start; }
+    input[type=checkbox] { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--verde); flex: 0 0 auto; }
+    small { display: block; margin-top: 7px; color: #8f9db8; font-size: 12px; line-height: 1.55; }
+    #status { max-width: 820px; min-height: 24px; margin: 22px auto 10px; color: #c0cce2; line-height: 1.5; }
+    #info { margin-top: 20px; padding-top: 19px; border-top: 1px solid var(--borda); text-align: center; }
+    #codigoTexto { margin: 4px 0 12px; color: var(--verde); font-size: 2.15rem; font-weight: 800; letter-spacing: .2em; }
+    #info button { margin: 5px 3px; }
+    #espectadores { margin-top: 12px; color: #d5deef; font-size: 14px; }
+    #stats { margin-top: 5px; color: #91a0bb; font-size: 12px; }
+    #barraVer { display: none; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 960px; margin: 14px auto 0; padding: 12px; border: 1px solid var(--borda); border-radius: 14px; background: rgba(20, 28, 48, .8); }
+    #barraVer label { display: flex; gap: 8px; align-items: center; margin: 0; }
+    #barraVer select { width: auto; min-width: 145px; }
+    .player-shell { display: none; width: min(100%, 1120px); margin: 26px auto 0; overflow: hidden; border: 1px solid rgba(166, 188, 224, .18); border-radius: 20px; background: linear-gradient(145deg, rgba(22, 30, 50, .98), rgba(10, 14, 25, .98)); box-shadow: 0 30px 90px rgba(0, 0, 0, .46), 0 0 50px rgba(93, 119, 219, .08); }
+    .player-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 17px; color: #aebbd3; font-size: 13px; text-align: left; }
+    .player-state { display: inline-flex; align-items: center; gap: 9px; color: #e5ebf8; font-weight: 650; }
+    .player-dot { width: 8px; height: 8px; border-radius: 50%; background: #50ddb0; box-shadow: 0 0 12px rgba(80, 221, 176, .65); }
+    .player-hint { color: #8795ae; }
+    .player-stage { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; min-height: 240px; max-height: calc(100dvh - 230px); overflow: hidden; background: radial-gradient(ellipse at center, #101521, #03050a 75%); }
+    video { display: none; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; background: #03050a; object-fit: contain; box-shadow: none; }
+    .player-shell.preview { width: min(100%, 560px); }
+    .player-shell.preview .player-stage { min-height: 180px; }
+    .player-shell:fullscreen { display: grid !important; grid-template-rows: auto minmax(0, 1fr); width: 100vw; height: 100vh; max-width: none; margin: 0; border: 0; border-radius: 0; background: #03050a; }
+    .player-shell:fullscreen .player-stage { min-height: 0; max-height: none; height: 100%; aspect-ratio: auto; }
+    .player-shell:fullscreen video { height: 100%; }
+    .player-shell:fullscreen .player-topline { background: rgba(12, 17, 29, .96); }
+    #parar { display: none; margin-top: 14px; }
+    #avisoCelular { border: 1px solid rgba(250, 194, 93, .25); }
     /* Modo compacto (link ?c=CODIGO&ver=1): só o vídeo, bom para abrir ao lado de outra página */
-    body.compacto { padding: 8px; }
-    body.compacto h1, body.compacto .cards { display: none; }
+    body.compacto { min-height: 100vh; padding: 8px; background: #070a12; }
+    body.compacto h1, body.compacto .subtitulo, body.compacto .cards { display: none; }
     body.compacto #status { margin: 8px 0; }
-    body.compacto video { max-width: 100%; margin-top: 8px; }
+    body.compacto .player-shell { width: 100%; margin: 8px auto 0; border-radius: 12px; }
+    body.compacto .player-topline { display: none; }
+    body.compacto .player-stage { max-height: calc(100dvh - 100px); }
+    @media (max-width: 620px) {
+      body { padding: 36px 16px 28px; }
+      .cards { gap: 14px; }
+      .card { padding: 22px; border-radius: 18px; }
+      .subtitulo { margin-bottom: 25px; font-size: .94rem; }
+      #info button { width: 100%; margin: 5px 0; }
+      #barraVer { border-radius: 12px; }
+      #barraVer label { width: 100%; justify-content: space-between; }
+      #barraVer select { flex: 1; }
+      .player-shell { margin-top: 16px; border-radius: 14px; }
+      .player-topline { padding: 10px 12px; font-size: 12px; }
+      .player-hint { display: none; }
+      .player-stage { min-height: 210px; max-height: calc(100dvh - 190px); }
+      .player-shell.preview .player-stage { min-height: 180px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
-  <h1>Compartilhar tela</h1>
+  <h1>Compartilhe sua tela</h1>
+  <p class="subtitulo">Uma sala simples e privada para mostrar o que está na sua tela. Compartilhe um código e comece a assistir.</p>
 
   <div class="cards">
     <div class="card">
@@ -66,6 +162,8 @@
         <div id="codigoTexto"></div>
         <button id="copiarLink" class="cinza">Copiar link de quem assiste</button><br>
         <button id="trocar" class="azul">Trocar tela</button>
+        <button id="camera" class="cinza">Usar câmera</button>
+        <button id="flutuar" class="cinza">Abrir controles flutuantes</button>
         <div id="espectadores"></div>
         <div id="stats"></div>
       </div>
@@ -94,7 +192,13 @@
   </div>
 
   <button id="parar" class="vermelho">Parar</button>
-  <video id="video" autoplay playsinline muted controls></video>
+  <section id="playerShell" class="player-shell" aria-label="Player de vídeo">
+    <div class="player-topline">
+      <span class="player-state"><span class="player-dot"></span><span id="playerState">Pronto para assistir</span></span>
+      <span class="player-hint">Ajuste o volume nos controles do vídeo</span>
+    </div>
+    <div class="player-stage"><video id="video" autoplay playsinline muted controls></video></div>
+  </section>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script>
@@ -125,6 +229,7 @@
     };
 
     let peer = null, stream = null, calls = [], linkAtual = "";
+    let janelaFlutuante = null, usandoCamera = false;
     let modo = null; // "compartilhando" ou "assistindo"
     let tempoViewer = null, tempoRetry = null, connViewer = null, codigoViewer = null;
 
@@ -264,17 +369,25 @@
     function atualizarPrevia() {
       if (modo !== "compartilhando") return;
       if ($("previa").checked && stream) {
+        $("playerShell").style.display = "block";
+        $("playerShell").classList.add("preview");
+        $("playerState").textContent = "Prévia local";
         video.classList.add("previa");
         video.srcObject = stream;
         video.style.display = "block";
       } else {
         video.srcObject = null;
         video.style.display = "none";
+        $("playerShell").style.display = "none";
+        $("playerShell").classList.remove("preview");
       }
     }
     $("previa").onchange = () => { salvarPref("previa", $("previa").checked ? "1" : "0"); atualizarPrevia(); };
     $("audio").onchange = () => salvarPref("audio", $("audio").checked ? "1" : "0");
-    $("qualidade").onchange = () => salvarPref("qualidade", $("qualidade").value);
+    $("qualidade").onchange = () => {
+      salvarPref("qualidade", $("qualidade").value);
+      calls.forEach(limitarBitrate);
+    };
     $("salaFixa").oninput = () => { $("salaFixa").value = limparCodigo($("salaFixa").value); };
     $("codigo").oninput = () => { $("codigo").value = limparCodigo($("codigo").value); };
 
@@ -405,34 +518,88 @@
       });
     }
 
-    // ---------- TROCAR TELA SEM DERRUBAR A TRANSMISSÃO ----------
-    $("trocar").onclick = async () => {
-      if (motivoSemCompartilhar()) return;
-      let nova;
-      try {
-        nova = await pedirTela();
-      } catch (e) {
-        status("Troca cancelada. Continua mostrando a tela anterior.");
-        return;
-      }
+    // Troca a fonte enviada sem encerrar a sala. O navegador sempre abre seu seletor.
+    async function substituirCaptura(nova, camera) {
       const novoVideo = nova.getVideoTracks()[0];
       const novoAudio = nova.getAudioTracks()[0] || null;
-
       calls.forEach(call => {
         call.peerConnection.getSenders().forEach(sender => {
-          if (!sender.track) return;
-          if (sender.track.kind === "video") sender.replaceTrack(novoVideo);
-          else if (sender.track.kind === "audio") sender.replaceTrack(novoAudio);
+          if (sender.track && sender.track.kind === "video") sender.replaceTrack(novoVideo);
+          else if (sender.track && sender.track.kind === "audio") sender.replaceTrack(novoAudio);
         });
         limitarBitrate(call);
       });
-
-      // Libera a captura antiga (libera memória)
       if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
       stream = nova;
+      usandoCamera = camera;
       novoVideo.onended = () => parar();
+      $("camera").textContent = camera ? "Trocar para tela" : "Usar câmera";
+      if (janelaFlutuante && !janelaFlutuante.closed) {
+        janelaFlutuante.document.getElementById("pipCamera").textContent = camera ? "Trocar para tela" : "Usar câmera";
+      }
       atualizarPrevia();
-      status("Tela trocada! Os espectadores já estão vendo a nova.");
+    }
+
+    async function trocarTela() {
+      if (motivoSemCompartilhar()) return;
+      try {
+        await substituirCaptura(await pedirTela(), false);
+        status("Tela trocada! Os espectadores já estão vendo a nova.");
+      } catch (e) {
+        status("Troca cancelada. Continua mostrando a captura anterior.");
+      }
+    }
+    $("trocar").onclick = trocarTela;
+
+    async function alternarCamera() {
+      if (modo !== "compartilhando") return;
+      if (usandoCamera) { await trocarTela(); return; }
+      try {
+        const q = qualidade();
+        const camera = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: q.w }, height: { ideal: q.h }, frameRate: { ideal: q.fps, max: q.fps } },
+          audio: false
+        });
+        camera.getVideoTracks()[0].contentHint = q.hint;
+        await substituirCaptura(camera, true);
+        status("Câmera ligada. Use ‘Trocar para tela’ para voltar à captura de tela.");
+      } catch (e) {
+        status("Não foi possível abrir a câmera: " + e.message);
+      }
+    }
+    $("camera").onclick = alternarCamera;
+
+    // Janela Picture-in-Picture: pode ficar visível sobre outros apps ou ser fechada.
+    // A aba do transmissor precisa continuar aberta para manter a transmissão.
+    $("flutuar").onclick = async () => {
+      if (!("documentPictureInPicture" in window)) {
+        status("Janela flutuante indisponível neste navegador. Use Chrome ou Edge atualizados.");
+        return;
+      }
+      if (janelaFlutuante && !janelaFlutuante.closed) {
+        janelaFlutuante.focus();
+        return;
+      }
+      try {
+        janelaFlutuante = await documentPictureInPicture.requestWindow({ width: 340, height: 300 });
+        const estilo = janelaFlutuante.document.createElement("style");
+        estilo.textContent = "body{font:15px system-ui;background:#171717;color:#eee;margin:0;padding:16px}h3{margin:0 0 12px}button,select{font:15px system-ui;padding:9px;margin:5px 0;border:0;border-radius:7px}button{background:#1e88e5;color:white;width:100%;cursor:pointer}.cinza{background:#555}.vermelho{background:#c62828}label{display:block;margin:10px 0}select{width:100%;background:#000;color:white}#pipStatus{font-size:13px;color:#ccc;min-height:34px}";
+        janelaFlutuante.document.head.appendChild(estilo);
+        janelaFlutuante.document.body.innerHTML = "<h3>Controles da transmissão</h3><label>Qualidade<select id='pipQualidade'><option value='auto'>Automática (720p)</option><option value='leve'>Leve (540p)</option><option value='texto'>Slides e texto (720p, 10 fps)</option><option value='alta'>Alta (1080p)</option></select></label><button id='pipTela'>Trocar tela</button><button id='pipCamera' class='cinza'>Usar câmera</button><button id='pipParar' class='vermelho'>Parar transmissão</button><div id='pipStatus'>A aba transmissora precisa permanecer aberta.</div>";
+        const d = janelaFlutuante.document;
+        d.getElementById("pipQualidade").value = $("qualidade").value;
+        d.getElementById("pipCamera").textContent = usandoCamera ? "Trocar para tela" : "Usar câmera";
+        d.getElementById("pipQualidade").onchange = e => {
+          $("qualidade").value = e.target.value;
+          $("qualidade").dispatchEvent(new Event("change"));
+        };
+        d.getElementById("pipTela").onclick = trocarTela;
+        d.getElementById("pipCamera").onclick = alternarCamera;
+        d.getElementById("pipParar").onclick = () => parar();
+        janelaFlutuante.addEventListener("pagehide", () => { janelaFlutuante = null; });
+      } catch (e) {
+        status("Não foi possível abrir os controles flutuantes: " + e.message);
+      }
     };
 
     // Mostra o que está sendo enviado de verdade e o que está limitando a qualidade
@@ -507,6 +674,7 @@
         if (modo !== "assistindo") return;
         video.srcObject = null;
         video.style.display = "none";
+        $("playerShell").style.display = "none";
         $("barraVer").style.display = "none";
         status(msg + " Tentando de novo em alguns segundos...");
         tempoRetry = setTimeout(conectarViewer, 5000);
@@ -535,6 +703,9 @@
           video.classList.remove("previa");
           video.srcObject = s;
           video.style.display = "block";
+          $("playerShell").classList.remove("preview");
+          $("playerShell").style.display = "block";
+          $("playerState").textContent = "Ao vivo · assistindo";
           $("barraVer").style.display = "flex";
           status("Assistindo.");
         });
@@ -565,7 +736,7 @@
     };
     function alternarTelaCheia() {
       if (document.fullscreenElement) document.exitFullscreen();
-      else if (video.requestFullscreen) video.requestFullscreen();
+      else if ($("playerShell").requestFullscreen) $("playerShell").requestFullscreen();
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
     }
     $("telaCheia").onclick = alternarTelaCheia;
@@ -579,9 +750,14 @@
       codigoViewer = null;
       if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
       if (peer) { try { peer.destroy(); } catch (e) {} }
-      stream = null; peer = null; calls = []; modo = null;
+      stream = null; peer = null; calls = []; modo = null; usandoCamera = false;
+      if (janelaFlutuante && !janelaFlutuante.closed) janelaFlutuante.close();
+      janelaFlutuante = null;
+      $("camera").textContent = "Usar câmera";
       video.srcObject = null;
       video.style.display = "none";
+      $("playerShell").style.display = "none";
+      $("playerShell").classList.remove("preview");
       $("parar").style.display = "none";
       $("info").style.display = "none";
       $("barraVer").style.display = "none";
